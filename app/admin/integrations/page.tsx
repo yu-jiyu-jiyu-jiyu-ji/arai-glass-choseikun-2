@@ -178,8 +178,8 @@ export default function IntegrationsPage() {
         <CopyField label="トークンURL" value={state.tokenUrl ?? ""} />
         <CopyField label="スコープ" value={state.scopes ?? ""} />
         <p className="text-xs leading-relaxed text-slate-600">
-          接続には公開された HTTPS のURLが必要です。Gemini で試すときは、本番の
-          https://schedule.araigarasu.com を使ってください。
+          接続には公開された HTTPS のURLが必要です。いま Gemini で試すときは、この画面に出ている
+          テスト環境のURLを使ってください。本番にはまだ MCP がありません。
         </p>
       </section>
 
