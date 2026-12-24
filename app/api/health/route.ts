@@ -18,7 +18,8 @@ export async function GET() {
     resendConfigured: resendConfigured(),
     mailConfigured: mailConfigured(),
     /** デプロイ確認用 */
-    buildTag: "mail-resend-v1",
+    buildTag: "mcp-oauth-v1",
+    mcp: true,
   };
 
   try {

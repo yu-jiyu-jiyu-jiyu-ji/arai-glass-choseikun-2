@@ -14,11 +14,6 @@ const CARDS = [
     primary: true,
   },
   {
-    href: "/admin/book",
-    title: "予約調整（詳細）",
-    desc: "候補職人を絞り込んでから顧客と同じフローで代理入力",
-  },
-  {
     href: "/admin/workers",
     title: "職人マスタ",
     desc: "Googleアカウント登録・調査メイン・予約通知・有効／無効",
@@ -32,6 +27,11 @@ const CARDS = [
     href: "/admin/settings",
     title: "共通設定",
     desc: "事務所・稼働・バッファ・招待扱い・メール／画像（Firestore保存）",
+  },
+  {
+    href: "/admin/integrations",
+    title: "AI連携",
+    desc: "Gemini / ChatGPT dots 用のMCP接続。画面の値をコピーしてつなぐ",
   },
 ];
 

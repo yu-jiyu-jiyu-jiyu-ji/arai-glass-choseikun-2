@@ -21,6 +21,8 @@ export type Worker = {
   rank: string;
   calendarId: string;
   active: boolean;
+  /** 論理削除。一覧と候補から外し、過去予約の氏名解決には残す */
+  deleted?: boolean;
   /** 予約成立時に社内通知メールを送るか */
   notifyOnBooking?: boolean;
 };

@@ -246,7 +246,7 @@ function InputStep({
       const address = values.address.replace(/\s/g, "");
       if (!values.address.trim()) next.address = "ご住所を入力してください";
       else if (!/\d|[０-９]/.test(address) || address.length < 8) {
-        next.address = "丁目・番地・号までご入力ください（例: 東京都台東区寿3-9-6）";
+        next.address = "丁目・番地・号までご入力ください（例: 東京都杉並区阿佐ヶ谷北3-43-12）";
       }
     }
     if (!addressOnly) {
@@ -292,7 +292,7 @@ function InputStep({
           id="address"
           type="text"
           autoComplete="street-address"
-          placeholder="例：東京都台東区寿3-9-6"
+          placeholder="例：東京都杉並区阿佐ヶ谷北3-43-12"
           value={values.address}
           onChange={(e) => set("address", e.target.value)}
           className={inputClass(errors.address)}
@@ -892,6 +892,13 @@ function DoneStep({ slot, values }: { slot: Slot; values: FormValues }) {
         <p className="text-base font-bold text-slate-800">キャンセル・日程変更について</p>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">
           キャンセル・変更はお電話にてご連絡ください。
+          <br />
+          <a
+            href="tel:0333384515"
+            className="mt-2 inline-block text-lg font-bold text-blue-900 underline-offset-2 hover:underline"
+          >
+            03-3338-4515
+          </a>
           <br />
           オペレーターがキャンセル処理をしたあと、同じご案内URLから再度日程をお選びいただけます。
         </p>

@@ -14,7 +14,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/links/[token]">
     }
 
     const booking = await getConfirmedBookingForLink(token);
-    const workers = await loadWorkers();
+    const workers = await loadWorkers({ includeDeleted: true });
     const workerNames = Object.fromEntries(workers.map((w) => [w.id, w.name]));
 
     return NextResponse.json({

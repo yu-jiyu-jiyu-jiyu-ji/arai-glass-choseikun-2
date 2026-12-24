@@ -1,4 +1,5 @@
 import { randomBytes } from "crypto";
+import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { assertDb } from "../firebase";
 import type { Booking, BookingLink, BookingRequest, Worker } from "../types";
 
@@ -43,7 +44,8 @@ export function mapWorkerDoc(id: string, data: Record<string, unknown>): Worker 
     surveyMain: isSurveyMain(data),
     rank: String(data.rank ?? "").trim(),
     calendarId: calendarId || "primary",
-    active: data.is_active !== false && data.active !== false,
+    active: data.deleted !== true && data.is_active !== false && data.active !== false,
+    deleted: data.deleted === true,
     notifyOnBooking: data.notifyOnBooking !== false,
   };
 }
@@ -51,8 +53,10 @@ export function mapWorkerDoc(id: string, data: Record<string, unknown>): Worker 
 export async function fsLoadWorkers(): Promise<Worker[]> {
   const db = assertDb();
   const snap = await db.collection(WORKERS).get();
-  const workers = snap.docs.map((d) => mapWorkerDoc(d.id, d.data() as Record<string, unknown>));
-  workers.sort((a, b) => a.id.localeCompare(b.id));
+  const workers = snap.docs.map((d: QueryDocumentSnapshot) =>
+    mapWorkerDoc(d.id, d.data() as Record<string, unknown>),
+  );
+  workers.sort((a: Worker, b: Worker) => a.id.localeCompare(b.id));
   return workers;
 }
 
@@ -107,7 +111,7 @@ export async function fsUpsertWorker(
 export async function fsLoadBookingLinks(): Promise<BookingLink[]> {
   const db = assertDb();
   const snap = await db.collection(LINKS).get();
-  const links = snap.docs.map((d) => {
+  const links = snap.docs.map((d: QueryDocumentSnapshot) => {
     const x = d.data();
     return {
       id: String(x.id ?? d.id),
@@ -120,8 +124,21 @@ export async function fsLoadBookingLinks(): Promise<BookingLink[]> {
       active: x.active !== false,
     } satisfies BookingLink;
   });
-  links.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  links.sort((a: BookingLink, b: BookingLink) => b.createdAt.localeCompare(a.createdAt));
   return links;
+}
+
+/** Firestore は undefined を拒否する。未入力の事前入力はフィールドごと省く。 */
+export function compactCustomerPreset(
+  preset: BookingLink["customerPreset"] | undefined,
+): BookingLink["customerPreset"] | undefined {
+  if (!preset) return undefined;
+  const out: NonNullable<BookingLink["customerPreset"]> = {};
+  for (const key of ["name", "phone", "email", "address"] as const) {
+    const value = preset[key];
+    if (typeof value === "string" && value.trim()) out[key] = value.trim();
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 export async function fsCreateBookingLink(input: {
@@ -131,24 +148,42 @@ export async function fsCreateBookingLink(input: {
   customerPreset?: BookingLink["customerPreset"];
 }): Promise<BookingLink> {
   const workers = await fsLoadWorkers();
-  const activeIds = new Set(workers.filter((w) => w.active).map((w) => w.id));
+  const activeIds = new Set(workers.filter((w) => w.active && !w.deleted).map((w) => w.id));
   const workerIds =
     input.workerIds.length > 0 ? input.workerIds.filter((id) => activeIds.has(id)) : [...activeIds];
   if (workerIds.length === 0) throw new Error("候補職人が1人もいません");
 
+  const customerPreset = compactCustomerPreset(input.customerPreset);
   const link: BookingLink = {
     id: newId("lnk"),
     token: newToken(),
     workerIds,
     assignmentMode: input.assignmentMode === "single" ? "single" : "pair",
     note: input.note?.trim() ?? "",
-    customerPreset: input.customerPreset,
     createdAt: new Date().toISOString(),
     active: true,
+    ...(customerPreset ? { customerPreset } : {}),
   };
   const db = assertDb();
   await db.collection(LINKS).doc(link.id).set(link);
   return link;
+}
+
+async function fsFindWorkerRef(id: string) {
+  const db = assertDb();
+  const direct = db.collection(WORKERS).doc(id);
+  const directDoc = await direct.get();
+  if (directDoc.exists) return direct;
+  const snap = await db.collection(WORKERS).where("worker_id", "==", id).limit(1).get();
+  if (snap.empty) return null;
+  return snap.docs[0]!.ref;
+}
+
+/** 論理削除。ドキュメントとカレンダー用トークンは残す */
+export async function fsMarkWorkerDeleted(id: string): Promise<void> {
+  const ref = await fsFindWorkerRef(id);
+  if (!ref) throw new Error("職人が見つかりません");
+  await ref.set({ deleted: true, is_active: false, active: false }, { merge: true });
 }
 
 export async function fsDeleteBookingLink(id: string): Promise<void> {
@@ -162,7 +197,9 @@ export async function fsDeleteBookingLink(id: string): Promise<void> {
 export async function fsGetBookingLinkByToken(token: string): Promise<BookingLink | null> {
   const db = assertDb();
   const snap = await db.collection(LINKS).where("token", "==", token).limit(5).get();
-  const hit = snap.docs.map((d) => d.data()).find((x) => x.active !== false);
+  const hit = snap.docs
+    .map((d: QueryDocumentSnapshot) => d.data())
+    .find((x: Record<string, unknown>) => x.active !== false);
   if (!hit) return null;
   return {
     id: String(hit.id),
@@ -179,7 +216,7 @@ export async function fsGetBookingLinkByToken(token: string): Promise<BookingLin
 export async function fsLoadBookings(): Promise<Booking[]> {
   const db = assertDb();
   const snap = await db.collection(BOOKINGS).get();
-  const bookings = snap.docs.map((d) => {
+  const bookings = snap.docs.map((d: QueryDocumentSnapshot) => {
     const x = d.data();
     return {
       id: String(x.id ?? d.id),
@@ -199,7 +236,7 @@ export async function fsLoadBookings(): Promise<Booking[]> {
       cancelledAt: (x.cancelledAt as string | null) ?? null,
     } as Booking;
   });
-  bookings.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  bookings.sort((a: Booking, b: Booking) => b.createdAt.localeCompare(a.createdAt));
   return bookings;
 }
 
@@ -207,7 +244,7 @@ export async function fsGetConfirmedBookingForLink(token: string): Promise<Booki
   const db = assertDb();
   // 単一フィールド where（複合インデックス不要）。confirmed はアプリ側で絞る
   const snap = await db.collection(BOOKINGS).where("linkToken", "==", token).get();
-  const doc = snap.docs.find((d) => d.data().status === "confirmed");
+  const doc = snap.docs.find((d: QueryDocumentSnapshot) => d.data().status === "confirmed");
   if (!doc) return null;
   const x = doc.data();
   return {

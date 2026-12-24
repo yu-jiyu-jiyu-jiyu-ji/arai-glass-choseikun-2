@@ -63,16 +63,21 @@ Gmail SMTP だけではタイムアウトして届きません。次のどちら
 
 取りこぼし再送: `POST /api/bookings/{id}/notify`
 
-### Render Cron Job
+### Render Cron Job（これがないとリマインドは一切送られない）
+
+Render Dashboard → 該当 Web Service → **Cron Jobs** で作成:
 
 - スケジュール: **毎時**（例: `0 * * * *`）※設定の送信時刻（既定18時 JST）のときだけ実送信
 - URL: `https://arai-glass-choseikun-2-1.onrender.com/api/cron/reminders`
 - Header: `Authorization: Bearer <CRON_SECRET>`
+- 環境変数 `CRON_SECRET` を Web Service 側にも同じ値で設定
 
 送信タイミング（何日前・何時）は **管理画面 → 共通設定 → メールリマインド** で変更可能（既定: 7日前と1日前の18時）。
 
 手動テスト:  
 `/api/cron/reminders?secret=...&force=1`（時刻チェックを bypass）
+
+**注意:** リマインドも予約確認と同じ `sendMail`（Resend 優先）を使う。以前は SMTP 有無だけ見てスキップするバグがあった（修正済）。
 
 ## 確認
 

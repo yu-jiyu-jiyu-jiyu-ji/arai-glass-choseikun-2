@@ -57,9 +57,41 @@ async function loadWorkersUncached(): Promise<Worker[]> {
   return [...MOCK_WORKERS];
 }
 
-/** 職人マスタ（既定 60秒キャッシュ） */
-export async function loadWorkers(): Promise<Worker[]> {
-  return cached(CACHE_KEYS.workers, loadWorkersUncached);
+/** 職人マスタ（既定 60秒キャッシュ）。削除済みは通常の候補から外す */
+export async function loadWorkers(opts?: { includeDeleted?: boolean }): Promise<Worker[]> {
+  const all = await cached(CACHE_KEYS.workers, loadWorkersUncached);
+  if (opts?.includeDeleted) return all;
+  return all.filter((w) => !w.deleted);
+}
+
+/** 終了時刻がまだ来ていない確定予約があるか */
+export function hasUpcomingBooking(bookings: Booking[], workerId: string, now = Date.now()): boolean {
+  return bookings.some((b) => {
+    if (b.status !== "confirmed" || !b.workerIds?.includes(workerId)) return false;
+    const endMs = Date.parse(b.end || b.start);
+    return Number.isFinite(endMs) && endMs > now;
+  });
+}
+
+export async function deleteWorker(id: string): Promise<void> {
+  const all = await loadWorkersUncached();
+  const worker = all.find((w) => w.id === id && !w.deleted);
+  if (!worker) throw new Error("職人が見つかりません");
+
+  const bookings = await loadBookingsUncached();
+  if (hasUpcomingBooking(bookings, id)) {
+    throw new Error("これからの確定予約があるため削除できません。先に予約をキャンセルしてください。");
+  }
+
+  if (useFirestore()) {
+    await fsStore.fsMarkWorkerDeleted(id);
+    invalidateWorkers();
+    return;
+  }
+
+  const next = all.map((w) => (w.id === id ? { ...w, deleted: true, active: false } : w));
+  await writeJson(WORKERS_PATH, next);
+  invalidateWorkers();
 }
 
 export async function saveWorkers(workers: Worker[]): Promise<Worker[]> {
@@ -146,15 +178,16 @@ export async function createBookingLink(input: {
     throw new Error("候補職人が1人もいません");
   }
 
+  const customerPreset = fsStore.compactCustomerPreset(input.customerPreset);
   const link: BookingLink = {
     id: newId("lnk"),
     token: newToken(),
     workerIds,
     assignmentMode: input.assignmentMode === "single" ? "single" : "pair",
     note: input.note?.trim() ?? "",
-    customerPreset: input.customerPreset,
     createdAt: new Date().toISOString(),
     active: true,
+    ...(customerPreset ? { customerPreset } : {}),
   };
   const links = await loadBookingLinksUncached();
   links.unshift(link);

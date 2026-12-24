@@ -39,6 +39,7 @@ function baseAuth() {
 }
 
 function createTransport(port: number, secure: boolean): Transporter {
+  // family は型定義に無いが、IPv4 固定のために渡す
   return nodemailer.createTransport({
     host: process.env.SMTP_HOST!.trim(),
     port,
@@ -49,7 +50,7 @@ function createTransport(port: number, secure: boolean): Transporter {
     greetingTimeout: 8_000,
     socketTimeout: 12_000,
     auth: baseAuth(),
-  });
+  } as Parameters<typeof nodemailer.createTransport>[0]);
 }
 
 type SendOpts = {

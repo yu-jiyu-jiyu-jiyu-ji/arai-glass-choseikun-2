@@ -33,7 +33,7 @@ export default function BookingsPage() {
       if (date) params.set("date", date);
       const [bRes, wRes] = await Promise.all([
         fetch(`/api/bookings?${params}`),
-        fetch("/api/workers"),
+        fetch("/api/workers?includeDeleted=1"),
       ]);
       const bData = await bRes.json();
       const wData = await wRes.json();
@@ -98,7 +98,7 @@ export default function BookingsPage() {
             onChange={(e) => setWorkerId(e.target.value)}
           >
             <option value="">すべて</option>
-            {workers.map((w) => (
+            {workers.filter((w) => !w.deleted).map((w) => (
               <option key={w.id} value={w.id}>
                 {w.name}
               </option>

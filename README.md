@@ -35,6 +35,8 @@ npm run dev
 | `/admin/bookings` | 予約一覧・オペキャンセル |
 | `/admin/links` | 顧客用URL発行 |
 | `/admin/settings` | 事務所・稼働・バッファ等 |
+| `/admin/integrations` | Gemini / ChatGPT dots 用MCP接続 |
+| `/mcp` | AI向けMCP（OAuth必須） |
 | `POST /api/slots` | 間検索（`linkToken` 可） |
 | `POST /api/bookings` | 予約確定（`data/bookings.json` に保存） |
 

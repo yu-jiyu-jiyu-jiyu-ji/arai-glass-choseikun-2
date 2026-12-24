@@ -30,10 +30,12 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files（実値は commit しない。.env.example のみ追跡可）
+# env files（実値は commit しない。.env.example / *.example のみ追跡可）
 .env
 .env.*
 !.env.example
+!.env.*.example
+!.env.konoha.example
 
 # vercel
 .vercel
@@ -46,3 +48,4 @@ next-env.d.ts
 /data/workers.json
 /data/booking-links.json
 /data/bookings.json
+/data/mcp-oauth.json

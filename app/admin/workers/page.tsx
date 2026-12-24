@@ -24,6 +24,7 @@ export default function WorkersPage() {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [editId, setEditId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -65,6 +66,27 @@ export default function WorkersPage() {
   const resetForm = () => {
     setEditId(null);
     setForm(emptyForm);
+  };
+
+  const remove = async (w: Worker) => {
+    if (!window.confirm(`「${w.name}」を削除しますか？\n一覧と候補から消えます。過去の予約に出ている名前は残ります。`)) {
+      return;
+    }
+    setDeletingId(w.id);
+    setMessage(null);
+    setError(null);
+    try {
+      const res = await fetch(`/api/workers?id=${encodeURIComponent(w.id)}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "削除に失敗しました");
+      if (editId === w.id) resetForm();
+      setMessage(`「${w.name}」を削除しました`);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "削除に失敗しました");
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const save = async () => {
@@ -248,6 +270,14 @@ export default function WorkersPage() {
                   >
                     {w.oauthLinked ? "再連携" : "Calendar連携"}
                   </a>
+                  <button
+                    type="button"
+                    onClick={() => void remove(w)}
+                    disabled={deletingId === w.id}
+                    className="font-bold text-red-700 underline-offset-2 hover:underline disabled:opacity-50"
+                  >
+                    {deletingId === w.id ? "削除中…" : "削除"}
+                  </button>
                 </td>
               </tr>
             ))}

@@ -23,7 +23,7 @@ export async function POST(req: Request) {
     }
     if (!hasDetailedAddress(address)) {
       return NextResponse.json(
-        { error: "ご住所は丁目・番地・号までご入力ください（例: 東京都台東区寿3-9-6）" },
+        { error: "ご住所は丁目・番地・号までご入力ください（例: 東京都杉並区阿佐ヶ谷北3-43-12）" },
         { status: 400 },
       );
     }

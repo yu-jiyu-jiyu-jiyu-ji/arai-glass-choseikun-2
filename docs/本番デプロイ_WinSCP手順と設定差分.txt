@@ -47,15 +47,20 @@
 (2) サービスアカウント JSON をサーバーに配置
     例: schedule-adjustment-….json
 (3) 環境変数ファイルを作成（例: .env.local または .env）
-    最低限:
+    ※ ひな形: リポジトリの .env.konoha.example
+    ※ 手順一覧: docs/KONOHA_本番チェックリスト.md
+    必須例:
       CHOSEIKUN_DATA_BACKEND=firestore
-      CHOSEIKUN_USE_MOCK=true
+      CHOSEIKUN_USE_MOCK=false
       GOOGLE_APPLICATION_CREDENTIALS=（サーバー上の JSON のフルパス）
-    任意（次フェーズ）:
-      GOOGLE_MAPS_API_KEY=
-      GOOGLE_OAUTH_CLIENT_ID=
-      GOOGLE_OAUTH_CLIENT_SECRET=
-      GOOGLE_OAUTH_REDIRECT_URI=
+      GOOGLE_OAUTH_CLIENT_ID / SECRET = nittei 流用可
+      GOOGLE_OAUTH_REDIRECT_URI=https://（本番ドメイン）/api/oauth/calendar/callback
+        ← Google Console の「承認済みリダイレクト URI」にも同じ行を追加
+      GOOGLE_MAPS_API_KEY=（nittei 流用可）
+      SMTP_HOST / PORT / USER / PASSWORD / FROM
+        ← nittei の arai.schedule.system@gmail.com を流用
+      CRON_SECRET=（定期実行の Bearer と一致）
+      NEXT_PUBLIC_APP_ORIGIN=https://（本番ドメイン）
 (4) 配置したフォルダで:
       npm install
       npm run build

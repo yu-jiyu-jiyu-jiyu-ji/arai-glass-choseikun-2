@@ -1,5 +1,5 @@
 import { jstDateKey, jstParts, addJstDays, startOfJstDay } from "../time/jst";
-import { sendMail, smtpConfigured } from "../mail/smtp";
+import { mailConfigured, sendMail } from "../mail/smtp";
 import { loadSettings } from "../settings";
 import { loadBookings, markBookingReminderSent } from "../store";
 import type { Booking } from "../types";
@@ -36,6 +36,8 @@ export type ReminderRunResult = {
   skipped?: string;
   hourJst?: number;
   reminderHour?: number;
+  mailConfigured: boolean;
+  /** @deprecated mailConfigured を参照 */
   smtpConfigured: boolean;
   checked: number;
   sent: { bookingId: string; daysBefore: number; to: string }[];
@@ -54,9 +56,11 @@ export async function runReminders(opts?: {
   const now = opts?.now ?? new Date();
   const settings = await loadSettings();
   const parts = jstParts(now);
+  const mailOk = mailConfigured();
   const result: ReminderRunResult = {
     ok: true,
-    smtpConfigured: smtpConfigured(),
+    mailConfigured: mailOk,
+    smtpConfigured: mailOk,
     hourJst: parts.hour,
     reminderHour: settings.reminderHour,
     checked: 0,
@@ -72,9 +76,10 @@ export async function runReminders(opts?: {
     result.skipped = `not reminder hour (now ${parts.hour}, want ${settings.reminderHour})`;
     return result;
   }
-  if (!smtpConfigured()) {
+  // 予約確認メールと同じ経路（Resend 優先 / SMTP）。SMTPのみ判定だと Resend 運用で全滅する
+  if (!mailOk) {
     result.ok = false;
-    result.skipped = "SMTP not configured";
+    result.skipped = "mail not configured (RESEND_API_KEY or SMTP_*)";
     return result;
   }
 
