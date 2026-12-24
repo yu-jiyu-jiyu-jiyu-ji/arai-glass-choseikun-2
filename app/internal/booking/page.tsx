@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { BookingFlow } from "@/components/booking-flow";
-import type { Worker } from "@/lib/types";
+import { INQUIRY_ROUTES } from "@/lib/calendar-title";
+import type { InquiryRoute, Worker } from "@/lib/types";
 
 /** 社内電話受付: 住所→枠→顧客情報（メール任意） */
 export default function InternalBookingPage() {
@@ -13,6 +14,7 @@ export default function InternalBookingPage() {
   const [selected, setSelected] = useState<string[]>([]);
   const [started, setStarted] = useState(false);
   const [assignmentMode, setAssignmentMode] = useState<"single" | "pair">("pair");
+  const [inquiryRoute, setInquiryRoute] = useState<InquiryRoute>("direct");
 
   useEffect(() => {
     (async () => {
@@ -64,6 +66,7 @@ export default function InternalBookingPage() {
         emailOptional
         addressFirst
         requireTwoWorkers={assignmentMode === "pair"}
+        inquiryRoute={inquiryRoute}
         workerIds={selected}
         onRestart={() => setStarted(false)}
       />
@@ -78,6 +81,28 @@ export default function InternalBookingPage() {
           住所を先に入力し、空き枠を選んでからお客様情報を入れます。メールは任意です。
         </p>
       </div>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <h2 className="mb-3 text-lg font-bold">問い合わせ経路</h2>
+        <div className="flex flex-wrap gap-3">
+          {INQUIRY_ROUTES.map((opt) => (
+            <label
+              key={opt.value}
+              className={`flex cursor-pointer items-center gap-2 rounded-xl border-2 px-4 py-3 text-sm font-bold ${
+                inquiryRoute === opt.value ? "border-blue-900 bg-blue-50" : "border-slate-200"
+              }`}
+            >
+              <input
+                type="radio"
+                name="inquiryRoute"
+                checked={inquiryRoute === opt.value}
+                onChange={() => setInquiryRoute(opt.value)}
+              />
+              {opt.label}（【{opt.mark}】）
+            </label>
+          ))}
+        </div>
+      </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="mb-3 text-lg font-bold">必要人数</h2>

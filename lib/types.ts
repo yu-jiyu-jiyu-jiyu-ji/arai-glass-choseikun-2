@@ -8,9 +8,14 @@ export type LatLng = { lat: number; lng: number };
 
 export type AssignmentMode = "single" | "pair";
 
+/** 問い合わせ経路。カレンダー見出しの【直】【紹介】【既存】に使う */
+export type InquiryRoute = "direct" | "referral" | "btob";
+
 export type Worker = {
   id: string;
   name: string;
+  /** カレンダー見出し用の頭文字（例: 康、隼） */
+  titleInitial?: string;
   /** Google アカウント（Calendar 連携用） */
   googleEmail: string;
   /** OAuth 連携済みか（モックでは手入力で true にできる） */
@@ -90,6 +95,8 @@ export type Booking = {
   name: string;
   email: string;
   note?: string;
+  /** 問い合わせ経路。未設定時は直接問い合わせ */
+  inquiryRoute?: InquiryRoute;
   start: string;
   end: string;
   /** 確定時に選出した担当（基本2人） */
@@ -110,6 +117,7 @@ export type BookingLink = {
   /** single=誰か1名 / pair=2名同時 */
   assignmentMode: AssignmentMode;
   note: string;
+  inquiryRoute?: InquiryRoute;
   customerPreset?: {
     name?: string;
     phone?: string;
@@ -127,6 +135,7 @@ export type BookingRequest = {
   name: string;
   email?: string;
   note?: string;
+  inquiryRoute?: InquiryRoute;
   start: string;
   end: string;
   workerIds?: string[];

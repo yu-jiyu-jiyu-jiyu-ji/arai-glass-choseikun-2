@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, Loader2, Save } from "lucide-react";
 import type { AppSettings, InviteFreeStatus, WorkdayKey } from "@/lib/settings-shared";
 import { INVITE_STATUS_OPTIONS, WORKDAY_LABELS } from "@/lib/settings-shared";
+import { HolidayPicker } from "@/components/holiday-picker";
 
 function Accordion({
   title,
@@ -33,14 +34,17 @@ function Accordion({
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [nationalHolidayKeys, setNationalHolidayKeys] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/settings")
-      .then((r) => r.json())
-      .then(setSettings)
+    Promise.all([fetch("/api/settings").then((r) => r.json()), fetch("/api/national-holidays").then((r) => r.json())])
+      .then(([nextSettings, holidays]) => {
+        setSettings(nextSettings);
+        setNationalHolidayKeys(Array.isArray(holidays.keys) ? holidays.keys : []);
+      })
       .catch(() => setError("設定の読み込みに失敗しました"));
   }, []);
 
@@ -250,20 +254,13 @@ export default function SettingsPage() {
           />
           国民の祝日を自動除外
         </label>
-        <label className="block text-sm font-bold">
-          個別休日（YYYY-MM-DD を1行に1つ）
-          <textarea
-            className="mt-1 min-h-24 w-full rounded-xl border-2 border-slate-300 px-3 py-3 font-mono text-sm"
-            value={(settings.individualHolidays ?? []).join("\n")}
-            onChange={(e) => {
-              const lines = e.target.value
-                .split(/\r?\n/)
-                .map((s) => s.trim())
-                .filter(Boolean);
-              setSettings({ ...settings, individualHolidays: lines });
-            }}
-          />
-        </label>
+        <HolidayPicker
+          value={settings.individualHolidays ?? []}
+          workdays={settings.workdays}
+          excludeNationalHolidays={settings.excludeNationalHolidays}
+          nationalHolidayKeys={nationalHolidayKeys}
+          onChange={(individualHolidays) => setSettings({ ...settings, individualHolidays })}
+        />
         <div className="space-y-2">
           <p className="text-sm font-bold">事務所</p>
           <input
@@ -331,6 +328,25 @@ export default function SettingsPage() {
             value={settings.customerMailBody ?? ""}
             onChange={(e) => setSettings({ ...settings, customerMailBody: e.target.value })}
           />
+        </label>
+        <label className="block text-sm font-bold">
+          リマインドメール件名
+          <input
+            className="mt-1 w-full rounded-xl border-2 border-slate-300 px-3 py-3 text-sm"
+            value={settings.reminderMailSubject ?? ""}
+            onChange={(e) => setSettings({ ...settings, reminderMailSubject: e.target.value })}
+          />
+        </label>
+        <label className="block text-sm font-bold">
+          リマインドメール本文
+          <textarea
+            className="mt-1 min-h-40 w-full rounded-xl border-2 border-slate-300 px-3 py-3 text-sm"
+            value={settings.reminderMailBody ?? ""}
+            onChange={(e) => setSettings({ ...settings, reminderMailBody: e.target.value })}
+          />
+          <span className="mt-1 block text-xs font-normal text-slate-500">
+            差し込み: {"{{name}}"} お客様名、{"{{when}}"} 明日など、{"{{datetime}}"} 日時、{"{{address}}"} 住所
+          </span>
         </label>
         <div>
           <p className="mb-2 text-sm font-bold">案内画像（PNG/JPG）</p>

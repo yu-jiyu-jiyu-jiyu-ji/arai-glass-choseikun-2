@@ -2,6 +2,8 @@ import { after, NextResponse } from "next/server";
 import { APP_CONFIG } from "@/lib/config";
 import { sendBookingNotifications } from "@/lib/mail/booking-notify";
 import { pushBookingToCalendars } from "@/lib/providers/calendar-sync";
+import { isSearchableDay } from "@/lib/holidays";
+import { loadSettings } from "@/lib/settings";
 import { createBooking, loadBookings, saveBookingCalendarEventIds } from "@/lib/store";
 import type { BookingRequest, BookingResponse } from "@/lib/types";
 
@@ -50,6 +52,11 @@ export async function POST(req: Request) {
       if (!body[key]) {
         return NextResponse.json({ error: `${key} は必須です` }, { status: 400 });
       }
+    }
+
+    const settings = await loadSettings();
+    if (!isSearchableDay(new Date(body.start), settings)) {
+      return NextResponse.json({ error: "この日は休業日のため予約できません" }, { status: 400 });
     }
 
     const booking = await createBooking(body);

@@ -43,6 +43,7 @@ export async function POST(req: Request) {
       active: body.active,
       calendarId: body.calendarId,
       rank: body.rank,
+      titleInitial: body.titleInitial,
       notifyOnBooking: body.notifyOnBooking,
     });
     return NextResponse.json({ worker }, { status: 201 });
@@ -70,6 +71,7 @@ export async function PUT(req: Request) {
       active: body.active,
       calendarId: body.calendarId,
       rank: body.rank,
+      titleInitial: body.titleInitial,
       notifyOnBooking: body.notifyOnBooking,
     });
     return NextResponse.json({ worker });

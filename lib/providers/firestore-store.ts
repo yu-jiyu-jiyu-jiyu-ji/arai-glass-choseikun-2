@@ -1,7 +1,8 @@
 import { randomBytes } from "crypto";
 import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { assertDb } from "../firebase";
-import type { Booking, BookingLink, BookingRequest, Worker } from "../types";
+import type { Booking, BookingLink, BookingRequest, InquiryRoute, Worker } from "../types";
+import { normalizeInquiryRoute } from "../calendar-title";
 
 const WORKERS = "workers";
 const BOOKINGS = "bookings";
@@ -43,6 +44,7 @@ export function mapWorkerDoc(id: string, data: Record<string, unknown>): Worker 
     oauthLinked: Boolean(data.google_refresh_token || data.oauthLinked),
     surveyMain: isSurveyMain(data),
     rank: String(data.rank ?? "").trim(),
+    titleInitial: String(data.titleInitial ?? data.title_initial ?? "").trim(),
     calendarId: calendarId || "primary",
     active: data.deleted !== true && data.is_active !== false && data.active !== false,
     deleted: data.deleted === true,
@@ -80,6 +82,7 @@ export async function fsUpsertWorker(
       is_active: input.active ?? prev.is_active ?? true,
       survey_main: input.surveyMain ?? prev.survey_main ?? false,
       rank: input.rank ?? prev.rank ?? "",
+      titleInitial: (input.titleInitial ?? prev.titleInitial ?? prev.title_initial ?? "").toString().trim(),
       role: input.surveyMain ? "調査メイン" : (prev.role ?? ""),
       notifyOnBooking: input.notifyOnBooking ?? prev.notifyOnBooking ?? true,
     };
@@ -99,6 +102,7 @@ export async function fsUpsertWorker(
     survey_main: input.surveyMain ?? false,
     role: input.surveyMain ? "調査メイン" : "",
     rank: input.rank ?? "",
+    titleInitial: (input.titleInitial ?? "").trim(),
     notifyOnBooking: input.notifyOnBooking ?? true,
     note: "choseikun",
     display_order: listed.length + 1,
@@ -119,6 +123,7 @@ export async function fsLoadBookingLinks(): Promise<BookingLink[]> {
       workerIds: (x.workerIds as string[]) ?? [],
       assignmentMode: x.assignmentMode === "single" ? "single" : "pair",
       note: String(x.note ?? ""),
+      inquiryRoute: normalizeInquiryRoute(x.inquiryRoute),
       customerPreset: x.customerPreset as BookingLink["customerPreset"],
       createdAt: String(x.createdAt ?? ""),
       active: x.active !== false,
@@ -145,6 +150,7 @@ export async function fsCreateBookingLink(input: {
   workerIds: string[];
   note?: string;
   assignmentMode?: "single" | "pair";
+  inquiryRoute?: InquiryRoute;
   customerPreset?: BookingLink["customerPreset"];
 }): Promise<BookingLink> {
   const workers = await fsLoadWorkers();
@@ -160,6 +166,7 @@ export async function fsCreateBookingLink(input: {
     workerIds,
     assignmentMode: input.assignmentMode === "single" ? "single" : "pair",
     note: input.note?.trim() ?? "",
+    inquiryRoute: normalizeInquiryRoute(input.inquiryRoute),
     createdAt: new Date().toISOString(),
     active: true,
     ...(customerPreset ? { customerPreset } : {}),
@@ -207,6 +214,7 @@ export async function fsGetBookingLinkByToken(token: string): Promise<BookingLin
     workerIds: (hit.workerIds as string[]) ?? [],
     assignmentMode: hit.assignmentMode === "single" ? "single" : "pair",
     note: String(hit.note ?? ""),
+    inquiryRoute: normalizeInquiryRoute(hit.inquiryRoute),
     customerPreset: hit.customerPreset as BookingLink["customerPreset"],
     createdAt: String(hit.createdAt),
     active: true,
@@ -227,6 +235,8 @@ export async function fsLoadBookings(): Promise<Booking[]> {
       phone: String(x.phone ?? ""),
       name: String(x.name ?? ""),
       email: String(x.email ?? ""),
+      note: String(x.note ?? ""),
+      inquiryRoute: normalizeInquiryRoute(x.inquiryRoute),
       start: String(x.start),
       end: String(x.end),
       workerIds: (x.workerIds as string[]) ?? [],
@@ -256,6 +266,8 @@ export async function fsGetConfirmedBookingForLink(token: string): Promise<Booki
     phone: String(x.phone ?? ""),
     name: String(x.name ?? ""),
     email: String(x.email ?? ""),
+    note: String(x.note ?? ""),
+    inquiryRoute: normalizeInquiryRoute(x.inquiryRoute),
     start: String(x.start),
     end: String(x.end),
     workerIds: (x.workerIds as string[]) ?? [],
@@ -273,9 +285,11 @@ export async function fsCreateBooking(req: BookingRequest): Promise<Booking> {
   }
 
   let workerIds = req.workerIds?.filter(Boolean) ?? [];
-  if (workerIds.length === 0 && req.linkToken) {
+  let inquiryRoute = req.inquiryRoute;
+  if (req.linkToken) {
     const link = await fsGetBookingLinkByToken(req.linkToken);
-    workerIds = link?.workerIds.slice(0, 2) ?? [];
+    if (workerIds.length === 0) workerIds = link?.workerIds.slice(0, 2) ?? [];
+    if (!inquiryRoute) inquiryRoute = link?.inquiryRoute;
   }
 
   const booking: Booking = {
@@ -288,6 +302,7 @@ export async function fsCreateBooking(req: BookingRequest): Promise<Booking> {
     name: req.name.trim(),
     email: (req.email ?? "").trim(),
     note: req.note?.trim() ?? "",
+    inquiryRoute: normalizeInquiryRoute(inquiryRoute),
     start: req.start,
     end: req.end,
     workerIds,

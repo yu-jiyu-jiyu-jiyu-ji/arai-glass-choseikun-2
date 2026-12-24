@@ -17,6 +17,7 @@ export async function POST(req: Request) {
       workerIds?: string[];
       note?: string;
       assignmentMode?: "single" | "pair";
+      inquiryRoute?: "direct" | "referral" | "btob";
       customerPreset?: {
         name?: string;
         phone?: string;
@@ -28,6 +29,7 @@ export async function POST(req: Request) {
       workerIds: Array.isArray(body.workerIds) ? body.workerIds : [],
       note: body.note,
       assignmentMode: body.assignmentMode,
+      inquiryRoute: body.inquiryRoute,
       customerPreset: body.customerPreset,
     });
     return NextResponse.json({ link }, { status: 201 });

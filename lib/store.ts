@@ -5,7 +5,8 @@ import { APP_CONFIG } from "./config";
 import { CACHE_KEYS, cached, cacheDelete } from "./cache";
 import { MOCK_WORKERS } from "./providers/mock";
 import * as fsStore from "./providers/firestore-store";
-import type { Booking, BookingLink, BookingRequest, Worker } from "./types";
+import type { Booking, BookingLink, BookingRequest, InquiryRoute, Worker } from "./types";
+import { normalizeInquiryRoute } from "./calendar-title";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const WORKERS_PATH = path.join(DATA_DIR, "workers.json");
@@ -134,6 +135,7 @@ export async function upsertWorker(
     oauthLinked: input.oauthLinked ?? false,
     surveyMain: input.surveyMain ?? false,
     rank: input.rank ?? "",
+    titleInitial: (input.titleInitial ?? "").trim(),
     calendarId: input.calendarId ?? `cal-${Date.now()}`,
     active: input.active ?? true,
     notifyOnBooking: input.notifyOnBooking ?? true,
@@ -161,6 +163,7 @@ export async function createBookingLink(input: {
   workerIds: string[];
   note?: string;
   assignmentMode?: "single" | "pair";
+  inquiryRoute?: InquiryRoute;
   customerPreset?: BookingLink["customerPreset"];
 }): Promise<BookingLink> {
   if (useFirestore()) {
@@ -185,6 +188,7 @@ export async function createBookingLink(input: {
     workerIds,
     assignmentMode: input.assignmentMode === "single" ? "single" : "pair",
     note: input.note?.trim() ?? "",
+    inquiryRoute: normalizeInquiryRoute(input.inquiryRoute),
     createdAt: new Date().toISOString(),
     active: true,
     ...(customerPreset ? { customerPreset } : {}),
@@ -247,9 +251,11 @@ export async function createBooking(req: BookingRequest): Promise<Booking> {
   }
 
   let workerIds = req.workerIds?.filter(Boolean) ?? [];
-  if (workerIds.length === 0 && req.linkToken) {
+  let inquiryRoute = req.inquiryRoute;
+  if (req.linkToken) {
     const link = await getBookingLinkByToken(req.linkToken);
-    workerIds = link?.workerIds.slice(0, 2) ?? [];
+    if (workerIds.length === 0) workerIds = link?.workerIds.slice(0, 2) ?? [];
+    if (!inquiryRoute) inquiryRoute = link?.inquiryRoute;
   }
 
   const booking: Booking = {
@@ -262,6 +268,7 @@ export async function createBooking(req: BookingRequest): Promise<Booking> {
     name: req.name.trim(),
     email: (req.email ?? "").trim(),
     note: req.note?.trim() ?? "",
+    inquiryRoute: normalizeInquiryRoute(inquiryRoute),
     start: req.start,
     end: req.end,
     workerIds,

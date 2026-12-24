@@ -60,6 +60,8 @@ export type BookingFlowProps = {
   addressFirst?: boolean;
   /** 社内: 1名/ペア上書き */
   requireTwoWorkers?: boolean;
+  /** 社内: 問い合わせ経路。カレンダー見出しの【直】などに使う */
+  inquiryRoute?: "direct" | "referral" | "btob";
   /** 完了後「続けて別件」など（社内用） */
   onRestart?: () => void;
 };
@@ -917,6 +919,7 @@ export function BookingFlow({
   emailOptional = false,
   addressFirst = false,
   requireTwoWorkers,
+  inquiryRoute,
   onRestart,
 }: BookingFlowProps) {
   const [step, setStep] = useState(1);
@@ -962,6 +965,7 @@ export function BookingFlow({
           end,
           workerIds: pending.workerIds,
           linkToken,
+          inquiryRoute,
         }),
       });
       const { readApiJson } = await import("@/lib/api-client");

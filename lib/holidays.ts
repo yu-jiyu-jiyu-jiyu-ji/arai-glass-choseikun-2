@@ -1,11 +1,47 @@
 import holiday_jp from "@holiday-jp/holiday_jp";
 import type { AppSettings } from "./settings-shared";
 import { workdayKeyFromDate } from "./settings-shared";
-import { jstDateKey, jstParts, jstWallTimeToDate } from "./time/jst";
+import { addJstDays, jstDateKey, jstParts, jstWallTimeToDate, startOfJstDay } from "./time/jst";
 
 /** YYYY-MM-DD（Asia/Tokyo） */
 export function toDateKey(d: Date): string {
   return jstDateKey(d);
+}
+
+/**
+ * 個別休日を YYYY-MM-DD の配列に揃える。
+ * 画面の「1行に1つ」に加え、カンマ区切りの1行入力も受け付ける。
+ */
+export function normalizeHolidayKeys(values: unknown): string[] {
+  const raw = Array.isArray(values) ? values : typeof values === "string" ? [values] : [];
+  const out = new Set<string>();
+  for (const item of raw) {
+    for (const part of String(item ?? "").split(/[,、\s]+/)) {
+      const key = part.trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(key)) out.add(key);
+    }
+  }
+  return [...out].sort();
+}
+
+/** 指定期間の国民の祝日（YYYY-MM-DD, JST） */
+export function listNationalHolidayKeys(from: Date, days: number): string[] {
+  try {
+    const start = startOfJstDay(from);
+    const end = addJstDays(start, Math.max(days, 1));
+    const sp = jstParts(start);
+    const ep = jstParts(end);
+    return holiday_jp
+      .between(
+        jstWallTimeToDate(sp.year, sp.month, sp.day, 12, 0, 0),
+        jstWallTimeToDate(ep.year, ep.month, ep.day, 12, 0, 0),
+      )
+      .map((h) => jstDateKey(h.date instanceof Date ? h.date : new Date(h.date)))
+      .filter((key, i, all) => all.indexOf(key) === i)
+      .sort();
+  } catch {
+    return [];
+  }
 }
 
 export function isNationalHoliday(d: Date): boolean {
@@ -25,7 +61,7 @@ export function isNationalHoliday(d: Date): boolean {
 export function isSearchableDay(d: Date, settings: AppSettings): boolean {
   if (!settings.workdays[workdayKeyFromDate(d)]) return false;
   const key = toDateKey(d);
-  if ((settings.individualHolidays ?? []).includes(key)) return false;
+  if (normalizeHolidayKeys(settings.individualHolidays).includes(key)) return false;
   if (settings.excludeNationalHolidays && isNationalHoliday(d)) return false;
   return true;
 }

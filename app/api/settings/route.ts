@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { connection } from "next/server";
 import { loadSettings, saveSettings, type AppSettings } from "@/lib/settings";
 
 export async function GET() {
+  await connection();
   const settings = await loadSettings();
   return NextResponse.json(settings);
 }

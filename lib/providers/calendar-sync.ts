@@ -11,8 +11,10 @@ import {
 import { fetchDriveMinutes, geocodeAddress, mapsConfigured } from "../google/maps";
 import { oauthConfigured } from "../google/oauth";
 import { loadSettings } from "../settings";
+import { loadWorkers } from "../store";
 import { addJstDays, jstWallOnSameDay, startOfJstDay } from "../time/jst";
 import type { Booking, LatLng, Parking } from "../types";
+import { buildSiteEventTitle, normalizeInquiryRoute, workerTitleInitial } from "../calendar-title";
 import { getWorkerRefreshToken } from "./oauth-tokens";
 
 const PARKING_LABEL: Record<Parking, string> = {
@@ -53,6 +55,7 @@ export async function pushBookingToCalendars(
   if (APP_CONFIG.useMockProviders || !oauthConfigured()) return ids;
 
   const settings = await loadSettings();
+  const workers = await loadWorkers({ includeDeleted: true });
   const office = settings.officeLatLng;
   const officeLabel = [settings.officeAddress, settings.officeBuilding].filter(Boolean).join(" ");
   const postBuffer = settings.bufferMinutes ?? 0;
@@ -173,8 +176,13 @@ export async function pushBookingToCalendars(
         }
 
         // 現地（調査＋調査後バッファ）。ナビは移動側
+        const worker = workers.find((w) => w.id === workerId);
         const siteId = await insertCalendarEvent(refresh, {
-          summary: `現地調査 ${booking.name}様`,
+          summary: buildSiteEventTitle({
+            initial: workerTitleInitial(worker ?? { name: workerId }),
+            route: normalizeInquiryRoute(booking.inquiryRoute),
+            customerName: booking.name,
+          }),
           location: booking.address,
           description: [
             `お客様: ${booking.name}`,
@@ -299,7 +307,7 @@ export async function removeBookingFromCalendars(booking: Booking): Promise<void
           if (isTravel) {
             await deleteCalendarEvent(refresh, eventId);
           } else {
-            const title = hit?.summary || `現地調査 ${booking.name}様`;
+            const title = hit?.summary || `現調 ${booking.name}様邸`;
             const nextTitle = title.startsWith("【キャンセル】")
               ? title
               : `【キャンセル】${title}`;

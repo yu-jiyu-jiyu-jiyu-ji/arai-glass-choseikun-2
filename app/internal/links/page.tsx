@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy, Loader2, Trash2 } from "lucide-react";
-import type { AssignmentMode, BookingLink, Worker } from "@/lib/types";
+import { INQUIRY_ROUTES } from "@/lib/calendar-title";
+import type { AssignmentMode, BookingLink, InquiryRoute, Worker } from "@/lib/types";
 
 /** 2タップURL発行: 担当者選択 + 必要人数 */
 export default function InternalLinksPage() {
@@ -10,6 +11,7 @@ export default function InternalLinksPage() {
   const [links, setLinks] = useState<BookingLink[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [assignmentMode, setAssignmentMode] = useState<AssignmentMode>("pair");
+  const [inquiryRoute, setInquiryRoute] = useState<InquiryRoute>("direct");
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -52,7 +54,7 @@ export default function InternalLinksPage() {
       const res = await fetch("/api/booking-links", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workerIds: selected, assignmentMode }),
+        body: JSON.stringify({ workerIds: selected, assignmentMode, inquiryRoute }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "発行に失敗しました");
@@ -141,7 +143,29 @@ export default function InternalLinksPage() {
         </div>
 
         <div>
-          <h2 className="mb-3 text-lg font-bold">2. 必要人数</h2>
+          <h2 className="mb-3 text-lg font-bold">2. 問い合わせ経路</h2>
+          <div className="flex flex-wrap gap-3">
+            {INQUIRY_ROUTES.map((opt) => (
+              <label
+                key={opt.value}
+                className={`flex cursor-pointer items-center gap-2 rounded-xl border-2 px-4 py-3 text-sm font-bold ${
+                  inquiryRoute === opt.value ? "border-blue-900 bg-blue-50" : "border-slate-200"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="inquiryRoute"
+                  checked={inquiryRoute === opt.value}
+                  onChange={() => setInquiryRoute(opt.value)}
+                />
+                {opt.label}（【{opt.mark}】）
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <h2 className="mb-3 text-lg font-bold">3. 必要人数</h2>
           <div className="flex flex-wrap gap-3">
             {(
               [

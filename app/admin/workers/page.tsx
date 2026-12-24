@@ -9,6 +9,7 @@ const emptyForm = {
   name: "",
   googleEmail: "",
   rank: "",
+  titleInitial: "",
   surveyMain: false,
   oauthLinked: false,
   active: true,
@@ -54,6 +55,7 @@ export default function WorkersPage() {
       name: w.name,
       googleEmail: w.googleEmail,
       rank: w.rank ?? "",
+      titleInitial: w.titleInitial ?? "",
       surveyMain: w.surveyMain,
       oauthLinked: w.oauthLinked,
       active: w.active,
@@ -125,7 +127,7 @@ export default function WorkersPage() {
       <div>
         <h1 className="text-2xl font-bold">職人マスタ</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Googleメール・ランク・OAuth 連携状態を管理します。ランク候補は共通設定で変更できます。
+          Googleメール・ランク・カレンダー用の頭文字・OAuth 連携状態を管理します。ランク候補は共通設定で変更できます。
         </p>
       </div>
 
@@ -139,6 +141,19 @@ export default function WorkersPage() {
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
             />
+          </label>
+          <label className="text-sm font-bold">
+            カレンダー用の頭文字
+            <input
+              className="mt-1 w-full rounded-xl border-2 border-slate-300 px-3 py-2"
+              value={form.titleInitial}
+              maxLength={2}
+              placeholder="例：康"
+              onChange={(e) => setForm({ ...form, titleInitial: e.target.value })}
+            />
+            <span className="mt-1 block text-xs font-normal text-slate-500">
+              予約確定時の見出しに使います。例: 康【直】現調 山田様邸
+            </span>
           </label>
           <label className="text-sm font-bold">
             Googleメール
@@ -227,6 +242,7 @@ export default function WorkersPage() {
           <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
             <tr>
               <th className="px-4 py-3 font-bold">氏名</th>
+              <th className="px-4 py-3 font-bold">頭文字</th>
               <th className="px-4 py-3 font-bold">ランク</th>
               <th className="px-4 py-3 font-bold">Google</th>
               <th className="px-4 py-3 font-bold">属性</th>
@@ -237,6 +253,7 @@ export default function WorkersPage() {
             {workers.map((w) => (
               <tr key={w.id}>
                 <td className="px-4 py-3 font-bold text-slate-900">{w.name}</td>
+                <td className="px-4 py-3 font-bold text-slate-800">{w.titleInitial || "—"}</td>
                 <td className="px-4 py-3 font-bold text-slate-800">{w.rank || "—"}</td>
                 <td className="px-4 py-3 text-slate-700">{w.googleEmail}</td>
                 <td className="px-4 py-3">

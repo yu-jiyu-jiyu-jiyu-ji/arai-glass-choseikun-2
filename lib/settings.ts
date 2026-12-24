@@ -7,6 +7,7 @@ import {
   mergeSettings,
   type AppSettings,
 } from "./settings-shared";
+import { normalizeHolidayKeys } from "./holidays";
 
 export type { AppSettings, WorkdayKey, InviteFreeStatus, ImageSendMode } from "./settings-shared";
 export {
@@ -38,14 +39,18 @@ async function loadFromFirestore(): Promise<Partial<AppSettings> | null> {
   return (doc.data() ?? {}) as Partial<AppSettings>;
 }
 
+function withNormalizedHolidays(settings: AppSettings): AppSettings {
+  return { ...settings, individualHolidays: normalizeHolidayKeys(settings.individualHolidays) };
+}
+
 export async function loadSettings(): Promise<AppSettings> {
   try {
     if (APP_CONFIG.dataBackend === "firestore") {
       const fromFs = await loadFromFirestore();
-      if (fromFs) return mergeSettings(fromFs);
+      if (fromFs) return withNormalizedHolidays(mergeSettings(fromFs));
       // 初回: ローカル JSON があれば移行シード
       const fromFile = await loadFromJsonFile();
-      const seeded = mergeSettings(fromFile ?? {});
+      const seeded = withNormalizedHolidays(mergeSettings(fromFile ?? {}));
       try {
         await assertDb().doc(FS_DOC).set(seeded, { merge: true });
       } catch (e) {
@@ -54,7 +59,7 @@ export async function loadSettings(): Promise<AppSettings> {
       return seeded;
     }
     const fromFile = await loadFromJsonFile();
-    return mergeSettings(fromFile ?? {});
+    return withNormalizedHolidays(mergeSettings(fromFile ?? {}));
   } catch (e) {
     console.error("[settings] load failed", e);
     return { ...DEFAULT_SETTINGS };
@@ -63,7 +68,7 @@ export async function loadSettings(): Promise<AppSettings> {
 
 export async function saveSettings(partial: Partial<AppSettings>): Promise<AppSettings> {
   const current = await loadSettings();
-  const next = mergeSettings({ ...current, ...partial });
+  const next = withNormalizedHolidays(mergeSettings({ ...current, ...partial }));
 
   if (APP_CONFIG.dataBackend === "firestore") {
     await assertDb().doc(FS_DOC).set(next, { merge: true });

@@ -51,6 +51,10 @@ export type AppSettings = {
   inviteStatusesAsFree: InviteFreeStatus[];
   /** 予約完了メールの案内文（プレーンテキスト可） */
   customerMailBody: string;
+  /** リマインドメール件名。{{when}} が使える */
+  reminderMailSubject: string;
+  /** リマインドメール本文。{{name}} {{when}} {{datetime}} {{address}} が使える */
+  reminderMailBody: string;
   /** 案内画像（data URL または公開URL）。未設定時は空 */
   guideImageDataUrl: string;
   /** 案内画像のファイル名 */
@@ -99,6 +103,19 @@ export const DEFAULT_SETTINGS: AppSettings = {
     "",
     "当日は現地にて調査を行い、必要なご案内をいたします。",
     "ご不明点がございましたら、本メールへご返信ください。",
+    "",
+    "荒井硝子",
+  ].join("\n"),
+  reminderMailSubject: "【リマインド】現地調査のご案内（{{when}}）／荒井硝子",
+  reminderMailBody: [
+    "{{name}} 様",
+    "",
+    "現地調査の日程が{{when}}に近づいてまいりましたので、ご連絡いたします。",
+    "",
+    "■ 日時: {{datetime}}",
+    "■ ご住所: {{address}}",
+    "",
+    "ご不明点がございましたら、お電話にてご連絡ください。",
     "",
     "荒井硝子",
   ].join("\n"),

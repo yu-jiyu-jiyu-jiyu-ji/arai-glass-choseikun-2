@@ -12,23 +12,27 @@ function formatVisit(iso: string): string {
   return `${p.year}年${p.month}月${p.day}日（${week[p.weekday]}） ${pad(p.hour)}:${pad(p.minute)}`;
 }
 
-function buildMail(booking: Booking, daysBefore: number): { subject: string; text: string } {
+function fillTemplate(template: string, vars: Record<string, string>): string {
+  return template.replace(/\{\{\s*(name|when|datetime|address)\s*\}\}/g, (_, key: string) => vars[key] ?? "");
+}
+
+function buildMail(
+  booking: Booking,
+  daysBefore: number,
+  templates: { subject: string; body: string },
+): { subject: string; text: string } {
   const when =
     daysBefore === 1 ? "明日" : daysBefore === 7 ? "1週間後" : `${daysBefore}日後`;
-  const subject = `【リマインド】現地調査のご案内（${when}）／荒井硝子`;
-  const text = [
-    `${booking.name} 様`,
-    "",
-    `現地調査の日程が${when}に近づいてまいりましたので、ご連絡いたします。`,
-    "",
-    `■ 日時: ${formatVisit(booking.start)}`,
-    `■ ご住所: ${booking.address}`,
-    "",
-    "ご不明点がございましたら、本メールにご返信いただくかお電話にてご連絡ください。",
-    "",
-    "荒井硝子",
-  ].join("\n");
-  return { subject, text };
+  const vars = {
+    name: booking.name,
+    when,
+    datetime: formatVisit(booking.start),
+    address: booking.address,
+  };
+  return {
+    subject: fillTemplate(templates.subject, vars),
+    text: fillTemplate(templates.body, vars),
+  };
 }
 
 export type ReminderRunResult = {
@@ -112,7 +116,12 @@ export async function runReminders(opts?: {
       }
 
       try {
-        const mail = buildMail(booking, daysBefore);
+        const mail = buildMail(booking, daysBefore, {
+          subject: settings.reminderMailSubject?.trim() || "【リマインド】現地調査のご案内（{{when}}）／荒井硝子",
+          body:
+            settings.reminderMailBody?.trim() ||
+            "{{name}} 様\n\n現地調査の日程が{{when}}に近づいてまいりましたので、ご連絡いたします。\n\n■ 日時: {{datetime}}\n■ ご住所: {{address}}\n\n荒井硝子",
+        });
         await sendMail({ to: booking.email.trim(), subject: mail.subject, text: mail.text });
         await markBookingReminderSent(booking.id, key);
         result.sent.push({
