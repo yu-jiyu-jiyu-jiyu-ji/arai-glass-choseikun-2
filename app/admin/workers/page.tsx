@@ -147,12 +147,12 @@ export default function WorkersPage() {
             <input
               className="mt-1 w-full rounded-xl border-2 border-slate-300 px-3 py-2"
               value={form.titleInitial}
-              maxLength={2}
+              maxLength={1}
               placeholder="例：康"
               onChange={(e) => setForm({ ...form, titleInitial: e.target.value })}
             />
             <span className="mt-1 block text-xs font-normal text-slate-500">
-              予約確定時の見出しに使います。例: 康【直】現調 山田様邸
+              1文字。ペア予約では担当全員の頭文字が並びます。例: 康達【直】現調 山田様邸
             </span>
           </label>
           <label className="text-sm font-bold">

@@ -18,7 +18,7 @@ export async function GET() {
     resendConfigured: resendConfigured(),
     mailConfigured: mailConfigured(),
     /** デプロイ確認用 */
-    buildTag: "holiday-picker-v1",
+    buildTag: "calendar-initials-v1",
     mcp: true,
   };
 

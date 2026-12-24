@@ -14,7 +14,7 @@ import { loadSettings } from "../settings";
 import { loadWorkers } from "../store";
 import { addJstDays, jstWallOnSameDay, startOfJstDay } from "../time/jst";
 import type { Booking, LatLng, Parking } from "../types";
-import { buildSiteEventTitle, normalizeInquiryRoute, workerTitleInitial } from "../calendar-title";
+import { assignedTitleInitials, buildSiteEventTitle, normalizeInquiryRoute } from "../calendar-title";
 import { getWorkerRefreshToken } from "./oauth-tokens";
 
 const PARKING_LABEL: Record<Parking, string> = {
@@ -59,6 +59,7 @@ export async function pushBookingToCalendars(
   const office = settings.officeLatLng;
   const officeLabel = [settings.officeAddress, settings.officeBuilding].filter(Boolean).join(" ");
   const postBuffer = settings.bufferMinutes ?? 0;
+  const siteInitials = assignedTitleInitials(booking.workerIds, workers);
 
   let customerLatLng: LatLng;
   try {
@@ -175,11 +176,10 @@ export async function pushBookingToCalendars(
           created.push(id);
         }
 
-        // 現地（調査＋調査後バッファ）。ナビは移動側
-        const worker = workers.find((w) => w.id === workerId);
+        // 現地（調査＋調査後バッファ）。ナビは移動側。見出しは担当全員の頭文字
         const siteId = await insertCalendarEvent(refresh, {
           summary: buildSiteEventTitle({
-            initial: workerTitleInitial(worker ?? { name: workerId }),
+            initial: siteInitials,
             route: normalizeInquiryRoute(booking.inquiryRoute),
             customerName: booking.name,
           }),
@@ -267,6 +267,41 @@ async function driveMinutesSafe(from: LatLng, to: LatLng): Promise<number> {
     const { estimateDriveMinutes } = await import("../gap-search/travel");
     return estimateDriveMinutes(from, to);
   }
+}
+
+/** 既存の現地予定の見出しを、担当全員の頭文字に揃える */
+export async function retitleBookingSiteEvents(booking: Booking): Promise<number> {
+  if (APP_CONFIG.useMockProviders || !oauthConfigured()) return 0;
+  const workers = await loadWorkers({ includeDeleted: true });
+  const title = buildSiteEventTitle({
+    initial: assignedTitleInitials(booking.workerIds, workers),
+    route: normalizeInquiryRoute(booking.inquiryRoute),
+    customerName: booking.name,
+  });
+  let updated = 0;
+  const map = booking.calendarEventIds ?? {};
+  await Promise.all(
+    Object.entries(map).map(async ([workerId, raw]) => {
+      const eventIds = normalizeEventIds(raw);
+      const refresh = await getWorkerRefreshToken(workerId);
+      if (!refresh) return;
+      const dayStart = startOfJstDay(new Date(booking.start));
+      const dayEnd = addJstDays(dayStart, 1);
+      const managed = await listManagedCalendarEvents({
+        refreshToken: refresh,
+        timeMin: dayStart,
+        timeMax: dayEnd,
+      });
+      for (const eventId of eventIds) {
+        const hit = managed.find((m) => m.id === eventId);
+        if (!hit || hit.choseikunKind === "travel" || hit.summary.includes("移動")) continue;
+        if (hit.summary === title) continue;
+        await patchCalendarEvent(refresh, eventId, { summary: title });
+        updated += 1;
+      }
+    }),
+  );
+  return updated;
 }
 
 /**

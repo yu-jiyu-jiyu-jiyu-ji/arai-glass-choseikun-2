@@ -18,9 +18,21 @@ export function inquiryRouteMark(route: InquiryRoute): string {
 /** カレンダー見出し用の頭文字。未設定なら氏名の先頭1文字 */
 export function workerTitleInitial(worker: Pick<Worker, "name" | "titleInitial">): string {
   const set = (worker.titleInitial ?? "").trim();
-  if (set) return set.slice(0, 2);
+  if (set) return set.slice(0, 1);
   const name = worker.name.replace(/\s+/g, "");
   return name.slice(0, 1) || "担";
+}
+
+/** 担当職人全員の頭文字を、予約の担当順でつなげる。例: 優魚 */
+export function assignedTitleInitials(
+  workerIds: string[],
+  workers: Array<Pick<Worker, "id" | "name" | "titleInitial">>,
+): string {
+  const initials = workerIds.map((id) => {
+    const worker = workers.find((w) => w.id === id);
+    return workerTitleInitial(worker ?? { name: id });
+  });
+  return initials.join("") || "担";
 }
 
 function customerHonorific(name: string): string {
@@ -30,7 +42,7 @@ function customerHonorific(name: string): string {
   return `${trimmed}様邸`;
 }
 
-/** 例: 康【直】現調 テスト様邸 */
+/** 例: 優魚【直】現調 テスト様邸 */
 export function buildSiteEventTitle(opts: {
   initial: string;
   route: InquiryRoute;
