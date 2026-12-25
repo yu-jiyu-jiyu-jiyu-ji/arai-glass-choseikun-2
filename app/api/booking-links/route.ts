@@ -24,6 +24,9 @@ export async function POST(req: Request) {
         email?: string;
         address?: string;
       };
+      displayFrom?: string;
+      displayTo?: string;
+      workdays?: Record<string, boolean>;
     };
     const link = await createBookingLink({
       workerIds: Array.isArray(body.workerIds) ? body.workerIds : [],
@@ -31,6 +34,9 @@ export async function POST(req: Request) {
       assignmentMode: body.assignmentMode,
       inquiryRoute: body.inquiryRoute,
       customerPreset: body.customerPreset,
+      displayFrom: body.displayFrom,
+      displayTo: body.displayTo,
+      workdays: body.workdays,
     });
     return NextResponse.json({ link }, { status: 201 });
   } catch (e) {

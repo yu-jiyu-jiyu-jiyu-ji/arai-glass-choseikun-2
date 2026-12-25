@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import type { WorkdayKey } from "@/lib/settings-shared";
 
 const WEEK_KEYS: WorkdayKey[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
@@ -53,9 +53,17 @@ export function HolidayPicker({
   }, []);
 
   const [cursor, setCursor] = useState({ year: today.year, month: today.month });
+  const [listOpen, setListOpen] = useState(false);
   const selected = useMemo(() => new Set(value), [value]);
   const nationals = useMemo(() => new Set(nationalHolidayKeys), [nationalHolidayKeys]);
-  const checkedDays = useMemo(() => [...value].sort().map(parseKey), [value]);
+  const checkedDays = useMemo(
+    () =>
+      [...value]
+        .filter((key) => key >= today.key)
+        .sort()
+        .map(parseKey),
+    [value, today.key],
+  );
 
   const firstWeekday = weekdayOf(cursor.year, cursor.month, 1);
   const lastDay = daysInMonth(cursor.year, cursor.month);
@@ -153,36 +161,51 @@ export function HolidayPicker({
         })}
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-        <p className="text-sm font-bold text-slate-800">チェックした日</p>
-        <p className="mt-1 text-xs leading-relaxed text-slate-600">
-          カレンダーでチェックした個別休日だけを出します。抜けがないか、ここで確認してください。
-        </p>
-        {checkedDays.length > 0 ? (
-          <ul className="mt-3 max-h-64 space-y-1 overflow-y-auto pr-1">
-            {checkedDays.map((row) => {
-              const key = dateKey(row.year, row.month, row.day);
-              return (
-                <li
-                  key={key}
-                  className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-800"
-                >
-                  <span>
-                    {row.year}/{row.month}/{row.day}（{WEEKDAY_LABELS[row.weekday]}）
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => toggle(key)}
-                    className="rounded-full bg-orange-100 px-2 py-1 text-[11px] font-bold text-orange-900"
-                  >
-                    外す
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="mt-2 text-xs text-slate-500">チェックした日はまだありません。</p>
+      <div className="rounded-2xl border border-slate-200 bg-slate-50">
+        <button
+          type="button"
+          onClick={() => setListOpen((open) => !open)}
+          className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left"
+          aria-expanded={listOpen}
+        >
+          <span className="text-sm font-bold text-slate-800">
+            チェックした日
+            <span className="ml-2 text-xs font-bold text-slate-500">{checkedDays.length}件</span>
+          </span>
+          <ChevronDown className={`h-5 w-5 shrink-0 text-slate-500 transition ${listOpen ? "rotate-180" : ""}`} />
+        </button>
+        {listOpen && (
+          <div className="border-t border-slate-200 px-3 py-3">
+            <p className="text-xs leading-relaxed text-slate-600">
+              カレンダーでチェックした個別休日だけを出します。過ぎた日付は保存時に自動で外れます。抜けがないか、ここで確認してください。
+            </p>
+            {checkedDays.length > 0 ? (
+              <ul className="mt-3 max-h-64 space-y-1 overflow-y-auto pr-1">
+                {checkedDays.map((row) => {
+                  const key = dateKey(row.year, row.month, row.day);
+                  return (
+                    <li
+                      key={key}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-800"
+                    >
+                      <span>
+                        {row.year}/{row.month}/{row.day}（{WEEKDAY_LABELS[row.weekday]}）
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => toggle(key)}
+                        className="rounded-full bg-orange-100 px-2 py-1 text-[11px] font-bold text-orange-900"
+                      >
+                        外す
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="mt-2 text-xs text-slate-500">チェックした日はまだありません。</p>
+            )}
+          </div>
         )}
       </div>
     </div>

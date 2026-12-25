@@ -124,6 +124,14 @@ export type BookingLink = {
     email?: string;
     address?: string;
   };
+  /** 表示開始日 YYYY-MM-DD。未指定なら当日から */
+  displayFrom?: string;
+  /** 表示終了日 YYYY-MM-DD。未指定なら探索日数まで */
+  displayTo?: string;
+  /** このURLの対象曜日。未指定なら共通設定の稼働曜日 */
+  workdays?: Record<"mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun", boolean>;
+  /** 旧仕様。土曜日を候補に出す */
+  allowSaturday?: boolean;
   createdAt: string;
   active: boolean;
 };

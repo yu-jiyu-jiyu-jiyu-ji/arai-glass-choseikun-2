@@ -1,5 +1,6 @@
 import type { AppSettings } from "../settings-shared";
 import { isSearchableDay } from "../holidays";
+import type { LinkSearchConstraints } from "../link-window";
 import {
   addJstDays,
   jstDateKey,
@@ -112,6 +113,10 @@ export type GapSearchInput = {
   eventsByWorker: Map<string, CalendarEvent[]>;
   fromDate: Date;
   settings: AppSettings;
+  /** 探索する暦日数。未指定なら settings.maxSearchDays */
+  searchDays?: number;
+  /** URL発行時の期間・土曜条件 */
+  constraints?: LinkSearchConstraints;
   /** リンク発行時の必要人数。未指定なら settings.requireTwoWorkers */
   requireTwoWorkers?: boolean;
   /** 本番 Maps。未指定時はハバーサイン概算 */
@@ -140,10 +145,11 @@ export async function runGapSearch(input: GapSearchInput): Promise<{
 
   let daysScanned = 0;
   const rangeStart = startOfJstDay(input.fromDate);
-  const endExclusive = addJstDays(rangeStart, settings.maxSearchDays);
+  const searchDays = input.searchDays ?? settings.maxSearchDays;
+  const endExclusive = addJstDays(rangeStart, searchDays);
 
   for (let day = rangeStart; day < endExclusive; day = addJstDays(day, 1)) {
-    if (!isSearchableDay(day, settings)) continue;
+    if (!isSearchableDay(day, settings, input.constraints)) continue;
     daysScanned += 1;
 
     for (const start of candidateStartsOnDay(day, settings)) {
@@ -311,11 +317,12 @@ export function listSearchableDateKeys(
   count: number,
   settings: AppSettings,
   hardMaxCalendarDays = 60,
+  constraints?: LinkSearchConstraints,
 ): string[] {
   const keys: string[] = [];
   let day = startOfJstDay(fromDate);
   for (let i = 0; i < hardMaxCalendarDays && keys.length < count; i += 1) {
-    if (isSearchableDay(day, settings)) keys.push(jstDateKey(day));
+    if (isSearchableDay(day, settings, constraints)) keys.push(jstDateKey(day));
     day = addJstDays(day, 1);
   }
   return keys;
@@ -331,6 +338,9 @@ export function toPublicResponse(
     settings?: AppSettings;
     /** TimeRex に必ず並べる searchable 日数（直近から）。缺け日は空き0 */
     calendarSearchableDays?: number;
+    /** 探索した暦日数。指定時はこちらを優先して期間内の営業日を並べる */
+    calendarDays?: number;
+    constraints?: LinkSearchConstraints;
   },
 ): {
   recommended: PublicSlot[];
@@ -365,11 +375,24 @@ export function toPublicResponse(
   const days: { date: string; slots: PublicSlot[] }[] = [];
   const seen = new Set<string>();
 
-  if (opts?.fromDate && opts.settings && (opts.calendarSearchableDays ?? 0) > 0) {
+  if (opts?.fromDate && opts.settings && (opts.calendarDays ?? 0) > 0) {
+    for (const key of listSearchableDateKeys(
+      opts.fromDate,
+      opts.calendarDays!,
+      opts.settings,
+      opts.calendarDays!,
+      opts.constraints,
+    )) {
+      days.push({ date: key, slots: byDate.get(key) ?? [] });
+      seen.add(key);
+    }
+  } else if (opts?.fromDate && opts.settings && (opts.calendarSearchableDays ?? 0) > 0) {
     for (const key of listSearchableDateKeys(
       opts.fromDate,
       opts.calendarSearchableDays!,
       opts.settings,
+      Math.max(opts.calendarSearchableDays!, 60),
+      opts.constraints,
     )) {
       days.push({ date: key, slots: byDate.get(key) ?? [] });
       seen.add(key);

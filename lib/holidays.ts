@@ -1,6 +1,7 @@
 import holiday_jp from "@holiday-jp/holiday_jp";
 import type { AppSettings } from "./settings-shared";
 import { workdayKeyFromDate } from "./settings-shared";
+import { isDateInLinkRange, type LinkSearchConstraints } from "./link-window";
 import { addJstDays, jstDateKey, jstParts, jstWallTimeToDate, startOfJstDay } from "./time/jst";
 
 /** YYYY-MM-DD（Asia/Tokyo） */
@@ -22,6 +23,11 @@ export function normalizeHolidayKeys(values: unknown): string[] {
     }
   }
   return [...out].sort();
+}
+
+/** 日本時間で昨日以前の個別休日を外す。当日は残す */
+export function dropPastHolidayKeys(values: unknown, todayKey = toDateKey(new Date())): string[] {
+  return normalizeHolidayKeys(values).filter((key) => key >= todayKey);
 }
 
 /** 指定期間の国民の祝日（YYYY-MM-DD, JST） */
@@ -57,10 +63,20 @@ export function isNationalHoliday(d: Date): boolean {
 /**
  * 候補検索の対象日か。
  * 定休曜日・個別休日・（設定時）祝日を除外する。
+ * URL条件で対象曜日・表示期間があるときはそれも見る。
  */
-export function isSearchableDay(d: Date, settings: AppSettings): boolean {
-  if (!settings.workdays[workdayKeyFromDate(d)]) return false;
+export function isSearchableDay(
+  d: Date,
+  settings: AppSettings,
+  constraints?: LinkSearchConstraints,
+): boolean {
+  const weekday = workdayKeyFromDate(d);
+  const workdays = constraints?.workdays ?? settings.workdays;
+  const saturdayAllowed =
+    !constraints?.workdays && weekday === "sat" && constraints?.allowSaturday === true;
+  if (!saturdayAllowed && !workdays[weekday]) return false;
   const key = toDateKey(d);
+  if (!isDateInLinkRange(key, constraints)) return false;
   if (normalizeHolidayKeys(settings.individualHolidays).includes(key)) return false;
   if (settings.excludeNationalHolidays && isNationalHoliday(d)) return false;
   return true;

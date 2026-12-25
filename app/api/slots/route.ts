@@ -8,6 +8,11 @@ import {
   resolveCustomerLatLng,
 } from "@/lib/providers/live";
 import { loadSettings } from "@/lib/settings";
+import {
+  constraintsFromLink,
+  resolveLinkSearchWindow,
+  type LinkSearchConstraints,
+} from "@/lib/link-window";
 import { getBookingLinkByToken, loadWorkers } from "@/lib/store";
 import type { SearchSlotsRequest, SearchSlotsResponse } from "@/lib/types";
 
@@ -31,16 +36,23 @@ export async function POST(req: Request) {
     let poolIds = body.workerIds;
     let requireTwoWorkers: boolean | undefined =
       typeof body.requireTwoWorkers === "boolean" ? body.requireTwoWorkers : undefined;
+    let constraints: LinkSearchConstraints = {};
     if (body.linkToken) {
       const link = await getBookingLinkByToken(body.linkToken);
       if (!link) {
         return NextResponse.json({ error: "ご案内URLが無効です" }, { status: 404 });
       }
       poolIds = link.workerIds;
+      constraints = constraintsFromLink(link);
       if (requireTwoWorkers === undefined) {
         requireTwoWorkers = (link.assignmentMode ?? "pair") === "pair";
       }
     }
+
+    const searchWindow = resolveLinkSearchWindow({
+      maxSearchDays: settings.maxSearchDays,
+      ...constraints,
+    });
 
     let workers = (
       poolIds?.length
@@ -67,8 +79,8 @@ export async function POST(req: Request) {
     const customerLatLng = await resolveCustomerLatLng(address);
     const eventsByWorker = await loadEventsByWorker(
       workers,
-      new Date(),
-      settings.maxSearchDays,
+      searchWindow.fromDate,
+      Math.max(searchWindow.searchDays, 1),
     );
 
     const needTwo = requireTwoWorkers ?? settings.requireTwoWorkers;
@@ -93,8 +105,10 @@ export async function POST(req: Request) {
       customerLatLng,
       workers,
       eventsByWorker,
-      fromDate: new Date(),
+      fromDate: searchWindow.fromDate,
       settings,
+      searchDays: searchWindow.searchDays,
+      constraints,
       requireTwoWorkers,
       driveFetcher: createDriveFetcher(),
     });
@@ -105,10 +119,11 @@ export async function POST(req: Request) {
       workers.length,
       settings.recommendedCount,
       {
-        fromDate: new Date(),
+        fromDate: searchWindow.fromDate,
         settings,
-        // TimeRex: 最大探索日数分の就業日を必ず並べる（空き0の日も含む）
-        calendarSearchableDays: settings.maxSearchDays,
+        constraints,
+        // TimeRex: 探索期間の就業日を必ず並べる（空き0の日も含む）
+        calendarDays: searchWindow.searchDays,
       },
     );
 

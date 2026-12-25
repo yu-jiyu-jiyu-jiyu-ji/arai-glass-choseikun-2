@@ -3,6 +3,7 @@ import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { assertDb } from "../firebase";
 import type { Booking, BookingLink, BookingRequest, InquiryRoute, Worker } from "../types";
 import { normalizeInquiryRoute } from "../calendar-title";
+import { compactLinkIssueOptions, linkConstraintFields } from "../link-window";
 
 const WORKERS = "workers";
 const BOOKINGS = "bookings";
@@ -127,6 +128,7 @@ export async function fsLoadBookingLinks(): Promise<BookingLink[]> {
       customerPreset: x.customerPreset as BookingLink["customerPreset"],
       createdAt: String(x.createdAt ?? ""),
       active: x.active !== false,
+      ...linkConstraintFields(x),
     } satisfies BookingLink;
   });
   links.sort((a: BookingLink, b: BookingLink) => b.createdAt.localeCompare(a.createdAt));
@@ -152,6 +154,9 @@ export async function fsCreateBookingLink(input: {
   assignmentMode?: "single" | "pair";
   inquiryRoute?: InquiryRoute;
   customerPreset?: BookingLink["customerPreset"];
+  displayFrom?: string;
+  displayTo?: string;
+  workdays?: BookingLink["workdays"];
 }): Promise<BookingLink> {
   const workers = await fsLoadWorkers();
   const activeIds = new Set(workers.filter((w) => w.active && !w.deleted).map((w) => w.id));
@@ -160,6 +165,7 @@ export async function fsCreateBookingLink(input: {
   if (workerIds.length === 0) throw new Error("候補職人が1人もいません");
 
   const customerPreset = compactCustomerPreset(input.customerPreset);
+  const constraints = compactLinkIssueOptions(input);
   const link: BookingLink = {
     id: newId("lnk"),
     token: newToken(),
@@ -170,6 +176,7 @@ export async function fsCreateBookingLink(input: {
     createdAt: new Date().toISOString(),
     active: true,
     ...(customerPreset ? { customerPreset } : {}),
+    ...constraints,
   };
   const db = assertDb();
   await db.collection(LINKS).doc(link.id).set(link);
@@ -218,6 +225,7 @@ export async function fsGetBookingLinkByToken(token: string): Promise<BookingLin
     customerPreset: hit.customerPreset as BookingLink["customerPreset"],
     createdAt: String(hit.createdAt),
     active: true,
+    ...linkConstraintFields(hit),
   };
 }
 

@@ -2,9 +2,14 @@ import { after, NextResponse } from "next/server";
 import { APP_CONFIG } from "@/lib/config";
 import { sendBookingNotifications } from "@/lib/mail/booking-notify";
 import { pushBookingToCalendars } from "@/lib/providers/calendar-sync";
-import { isSearchableDay } from "@/lib/holidays";
+import { isSearchableDay, toDateKey } from "@/lib/holidays";
+import {
+  constraintsFromLink,
+  isDateInLinkRange,
+  type LinkSearchConstraints,
+} from "@/lib/link-window";
 import { loadSettings } from "@/lib/settings";
-import { createBooking, loadBookings, saveBookingCalendarEventIds } from "@/lib/store";
+import { createBooking, getBookingLinkByToken, loadBookings, saveBookingCalendarEventIds } from "@/lib/store";
 import type { BookingRequest, BookingResponse } from "@/lib/types";
 
 export async function GET(req: Request) {
@@ -55,7 +60,19 @@ export async function POST(req: Request) {
     }
 
     const settings = await loadSettings();
-    if (!isSearchableDay(new Date(body.start), settings)) {
+    let constraints: LinkSearchConstraints = {};
+    if (body.linkToken) {
+      const link = await getBookingLinkByToken(body.linkToken);
+      if (!link) {
+        return NextResponse.json({ error: "ご案内URLが無効です" }, { status: 404 });
+      }
+      constraints = constraintsFromLink(link);
+    }
+    const startAt = new Date(body.start);
+    if (!isDateInLinkRange(toDateKey(startAt), constraints)) {
+      return NextResponse.json({ error: "この日はご案内の期間外のため予約できません" }, { status: 400 });
+    }
+    if (!isSearchableDay(startAt, settings, constraints)) {
       return NextResponse.json({ error: "この日は休業日のため予約できません" }, { status: 400 });
     }
 

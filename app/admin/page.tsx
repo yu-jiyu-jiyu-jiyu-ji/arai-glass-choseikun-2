@@ -10,7 +10,7 @@ const CARDS = [
   {
     href: "/internal/links",
     title: "URL発行",
-    desc: "担当者選択＋必要人数（1人／2人）で顧客用URLを2タップ発行",
+    desc: "担当者と必要人数を選んで顧客用URLを発行",
     primary: true,
   },
   {

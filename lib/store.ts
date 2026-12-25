@@ -7,6 +7,7 @@ import { MOCK_WORKERS } from "./providers/mock";
 import * as fsStore from "./providers/firestore-store";
 import type { Booking, BookingLink, BookingRequest, InquiryRoute, Worker } from "./types";
 import { normalizeInquiryRoute } from "./calendar-title";
+import { compactLinkIssueOptions, linkConstraintFields } from "./link-window";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const WORKERS_PATH = path.join(DATA_DIR, "workers.json");
@@ -152,6 +153,7 @@ async function loadBookingLinksUncached(): Promise<BookingLink[]> {
   return raw.map((l) => ({
     ...l,
     assignmentMode: l.assignmentMode === "single" ? "single" : "pair",
+    ...linkConstraintFields(l),
   }));
 }
 
@@ -165,9 +167,13 @@ export async function createBookingLink(input: {
   assignmentMode?: "single" | "pair";
   inquiryRoute?: InquiryRoute;
   customerPreset?: BookingLink["customerPreset"];
+  displayFrom?: string;
+  displayTo?: string;
+  workdays?: BookingLink["workdays"];
 }): Promise<BookingLink> {
+  const constraints = compactLinkIssueOptions(input);
   if (useFirestore()) {
-    const link = await fsStore.fsCreateBookingLink(input);
+    const link = await fsStore.fsCreateBookingLink({ ...input, ...constraints });
     invalidateLinks();
     return link;
   }
@@ -192,6 +198,7 @@ export async function createBookingLink(input: {
     createdAt: new Date().toISOString(),
     active: true,
     ...(customerPreset ? { customerPreset } : {}),
+    ...constraints,
   };
   const links = await loadBookingLinksUncached();
   links.unshift(link);
